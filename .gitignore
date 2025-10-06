@@ -108,5 +108,6 @@ temp_app_fix/
 *.tmp
 *.temp
 
-# Large model files (optional - uncomment if you don't want to track the model)
-# yolo11x.pt
+# Large model files (excluded due to GitHub size limits)
+yolo11x.pt
+*.pt
