@@ -1,0 +1,574 @@
+OBJECT DETECTION POC - DETAILED WORKFLOW DOCUMENTATION
+=======================================================
+
+This document provides a comprehensive overview of the application's workflow, 
+from startup to shutdown, including all internal processes, data flows, and 
+user interactions in the Object Detection Proof of Concept application.
+
+=======================================================
+1. APPLICATION STARTUP WORKFLOW
+=======================================================
+
+1.1 ELECTRON MAIN PROCESS INITIALIZATION
+-----------------------------------------
+Step 1: Electron app.whenReady() event triggered
+Step 2: ObjectDetectionElectronApp class instantiated
+Step 3: Port detection process initiated
+        - Searches for free port in range 8080-8090
+        - Uses find-free-port library
+        - Sets this.serverPort to available port
+
+Step 4: Main window creation begins
+        - BrowserWindow created with security settings:
+          * nodeIntegration: false
+          * contextIsolation: true  
+          * preload script attached
+          * webSecurity: enabled
+        - Window dimensions: 1400x1000 (min: 1200x800)
+        - Icon loading based on platform
+
+Step 5: Application menu creation
+        - File menu (New Session, Export, Quit)
+        - Detection menu (Image Comparison, Video, Tracking, Live)
+        - View menu (Reload, DevTools, Zoom)
+        - Help menu (About)
+
+1.2 LOADING SCREEN DISPLAY
+---------------------------
+Step 1: HTML loading screen generated in-memory
+Step 2: Loading screen displayed with:
+        - Gradient background (purple theme)
+        - Animated logo and spinner
+        - "Starting AI Engine..." message
+Step 3: Window remains hidden until fully initialized
+
+1.3 PYTHON BACKEND STARTUP WORKFLOW
+------------------------------------
+Step 1: Python executable path determination
+        Development mode: Uses system python.exe/python3
+        Production mode: Uses system Python (requires user installation)
+
+Step 2: Server script path resolution  
+        Development: ./python_backend/server.py
+        Production: [app_directory]/python_backend/server.py
+
+Step 3: Python process spawning
+        - Command: python server.py
+        - Environment variables set:
+          * PYTHONPATH: backend directory
+          * PORT: determined free port
+          * ELECTRON_MODE: '1'
+        - Working directory: python_backend/
+
+Step 4: Python server initialization (server.py)
+        a) Environment detection (Electron vs Web mode)
+        b) Dependency checking:
+           - FastAPI ✓
+           - Uvicorn ✓ 
+           - Ultralytics ✓
+           - OpenCV-Python ✓
+           - Pillow ✓
+           - NumPy ✓
+        c) Static files mounting (/static → ./static)
+        d) Template loading (Jinja2 templates)
+        e) YOLO model loading:
+           - Searches for yolo11x.pt in parent directory
+           - Loads YOLO11x model (~136MB)
+           - Performs model warmup (dummy inference)
+           - Logs available classes (80 COCO classes)
+
+Step 5: FastAPI application configuration
+        - Route registration:
+          * GET / → landing page
+          * GET /health → health check
+          * POST /detect → single image detection  
+          * POST /video → video processing
+          * WebSocket /ws → real-time communication
+          * GET /tracking → tracking dashboard
+          * GET /live → live monitoring
+        - CORS middleware setup
+        - Static file serving configuration
+
+Step 6: Uvicorn server startup
+        - Binds to 127.0.0.1:[determined_port]
+        - Async server startup
+        - Application startup complete signal
+
+1.4 HEALTH CHECK AND SYNCHRONIZATION
+------------------------------------
+Step 1: Electron monitors Python stdout for startup signals
+Step 2: Health check loop initiated (max 30 attempts):
+        - HTTP GET to http://127.0.0.1:[port]/health
+        - 2-second timeout per attempt
+        - 1-second delay between attempts
+Step 3: Once health check passes, main application loads
+Step 4: Window becomes visible and focused
+
+=======================================================
+2. USER INTERFACE WORKFLOW
+=======================================================
+
+2.1 MAIN APPLICATION LOADING
+-----------------------------
+Step 1: Electron loads http://127.0.0.1:[port]/
+Step 2: Python FastAPI serves landing.html template
+Step 3: Browser loads static assets:
+        - /static/css/style.css (styling)
+        - /static/js/translations.js (i18n support)
+        - /static/js/desktop-integration.js (Electron features)
+        - /static/js/app.js (main application logic)
+
+Step 4: Desktop integration injection:
+        - window.ELECTRON_MODE = true
+        - window.SERVER_PORT = [port]
+        - Electron API exposure via preload script
+
+Step 5: Navigation setup and mode detection
+        - Default mode: Image Comparison
+        - Interface adapts based on ELECTRON_MODE flag
+
+2.2 NAVIGATION WORKFLOW
+-----------------------
+User Navigation Options:
+1. Image Comparison Mode (/→ index.html)
+2. Real-time Video Mode (/video)  
+3. Tracking Dashboard (/tracking → tracking_dashboard.html)
+4. Live Monitoring (/live → live_tracking.html)
+5. Network Access (/network → network_access.html)
+
+Navigation Process:
+Step 1: User clicks navigation or uses keyboard shortcut
+Step 2: JavaScript handles route change
+Step 3: If Electron mode: IPC message to main process
+Step 4: New template loaded via FastAPI route
+Step 5: Static assets reloaded if necessary
+Step 6: Component initialization for new mode
+
+2.3 DESKTOP INTEGRATION FEATURES
+---------------------------------
+Menu Integration:
+- Ctrl+N: New Session (clears current data)
+- Ctrl+E: Export Results  
+- Ctrl+1: Switch to Image Comparison
+- Ctrl+2: Switch to Real-time Video
+- Ctrl+3: Switch to Tracking Dashboard
+- Ctrl+4: Switch to Live Monitor
+
+File System Integration:
+- Native file dialogs (via IPC to main process)
+- File drag-and-drop support
+- Export functionality to local filesystem
+
+Notifications:
+- Native OS notifications for processing completion
+- Error notifications for failed operations
+
+=======================================================
+3. OBJECT DETECTION WORKFLOW
+=======================================================
+
+3.1 SINGLE IMAGE DETECTION WORKFLOW
+------------------------------------
+User Interaction Flow:
+Step 1: User clicks "Choose File" or drags image to drop zone
+Step 2: File dialog opens (if Choose File) or drag-and-drop handled
+Step 3: Image file selected/dropped
+
+Frontend Processing:
+Step 4: JavaScript validates file type (jpg, jpeg, png, bmp, gif)
+Step 5: File size validation (reasonable limits)
+Step 6: Image preview generated and displayed
+Step 7: FormData object created with image file
+
+HTTP Request:
+Step 8: POST request to /detect endpoint
+Step 9: Content-Type: multipart/form-data
+Step 10: File uploaded to Python backend
+
+Backend Processing:
+Step 11: FastAPI receives image file
+Step 12: Image validation and format checking
+Step 13: Image loading with Pillow/OpenCV:
+        - File format validation
+        - Image dimension extraction
+        - Color space conversion if needed
+Step 14: YOLO model inference:
+        - Image preprocessing (resize, normalize)
+        - Forward pass through neural network
+        - Raw detection output processing
+Step 15: Post-processing:
+        - Non-Maximum Suppression (NMS)
+        - Confidence threshold filtering (default: 0.5)
+        - Bounding box coordinate calculation
+        - Class label mapping to COCO names
+
+Result Generation:
+Step 16: Detection results formatted:
+        - Bounding boxes: [x1, y1, x2, y2]
+        - Confidence scores: [0.0-1.0]
+        - Class IDs and names
+        - Detection count
+Step 17: Annotated image generation:
+        - Bounding box overlay
+        - Label and confidence text
+        - Color coding by class
+Step 18: Results packaged as JSON response
+
+Frontend Display:
+Step 19: JavaScript receives response
+Step 20: Original and annotated images displayed side-by-side
+Step 21: Detection statistics shown:
+        - Total objects found
+        - Objects by category
+        - Processing time
+        - Confidence distribution
+Step 22: Results table populated with:
+        - Object class names
+        - Confidence percentages  
+        - Bounding box coordinates
+
+3.2 VIDEO PROCESSING WORKFLOW
+-----------------------------
+Video Upload:
+Step 1: User selects video file (mp4, avi, mov, etc.)
+Step 2: Video validation (format, size, duration)
+Step 3: Video metadata extraction (fps, resolution, duration)
+
+Processing Initialization:
+Step 4: WebSocket connection established (/ws endpoint)
+Step 5: Video processing job queued
+Step 6: Progress tracking initialized
+
+Frame-by-Frame Processing:
+Step 7: OpenCV VideoCapture initialized
+Step 8: Frame extraction loop begins:
+        For each frame:
+        a) Frame decoded from video
+        b) Frame preprocessing
+        c) YOLO inference on frame
+        d) Detection post-processing
+        e) Annotated frame generation
+        f) Progress update via WebSocket
+        g) Frame results stored
+
+Result Compilation:
+Step 9: All frame results aggregated
+Step 10: Video statistics calculated:
+        - Objects per frame
+        - Temporal object tracking
+        - Detection trends over time
+Step 11: Output video generation with annotations
+Step 12: Final results sent via WebSocket
+
+3.3 REAL-TIME PROCESSING WORKFLOW
+----------------------------------
+Camera Initialization:
+Step 1: User grants camera permissions
+Step 2: Navigator.mediaDevices.getUserMedia() called
+Step 3: Video stream established
+Step 4: Canvas overlay prepared for annotations
+
+Live Processing Loop:
+Step 5: Continuous capture cycle begins:
+        a) Frame captured from video stream
+        b) Canvas frame extraction  
+        c) Frame converted to blob/base64
+        d) WebSocket transmission to backend
+        e) Python receives frame data
+        f) Image decoding (base64 → PIL Image)
+        g) YOLO inference performed
+        h) Results sent back via WebSocket
+        i) Frontend receives detection data
+        j) Overlay annotations drawn on canvas
+        k) Statistics updated in real-time
+
+Performance Optimization:
+- Frame rate throttling (configurable FPS)
+- Frame skipping during high load
+- Adaptive quality reduction
+- Buffer management for smooth display
+
+=======================================================
+4. DATA FLOW ARCHITECTURE
+=======================================================
+
+4.1 INTER-PROCESS COMMUNICATION (IPC)
+--------------------------------------
+Electron Main ↔ Renderer:
+- File dialogs: renderer → main → OS → main → renderer
+- Menu actions: main → renderer (via webContents.send)
+- App version: renderer → main (via ipcMain.handle)
+- Server port: renderer → main (via ipcMain.handle)
+- External URLs: renderer → main → shell.openExternal
+
+Electron ↔ Python Backend:
+- Health checks: HTTP GET requests
+- Process monitoring: stdout/stderr streams
+- Lifecycle management: SIGTERM/SIGKILL signals
+
+4.2 HTTP/REST API COMMUNICATION
+-------------------------------
+Frontend ↔ Python Backend:
+
+GET /health:
+- Purpose: Server availability check
+- Response: {"status": "ok", "timestamp": "..."}
+
+POST /detect:
+- Purpose: Single image object detection
+- Input: multipart/form-data with image file
+- Output: JSON with detections and annotated image
+
+POST /video:
+- Purpose: Video file processing
+- Input: multipart/form-data with video file
+- Output: JSON with processing job ID
+
+WebSocket /ws:
+- Purpose: Real-time bidirectional communication
+- Uses: Live video processing, progress updates
+- Protocol: JSON message exchange
+
+4.3 FILE SYSTEM DATA FLOW
+--------------------------
+Image/Video Upload:
+User File → Browser File API → FormData → HTTP Multipart → 
+Python FastAPI → Temporary Storage → PIL/OpenCV → YOLO Model
+
+Results Export:
+YOLO Results → JSON Formatting → HTTP Response → 
+JavaScript → File Download API → User Downloads Folder
+
+Temporary File Management:
+- Uploaded files stored in system temp directory
+- Automatic cleanup after processing
+- Configurable retention policies
+
+=======================================================
+5. ERROR HANDLING WORKFLOWS
+=======================================================
+
+5.1 STARTUP ERROR HANDLING
+---------------------------
+Python Backend Failures:
+Step 1: Python process fails to start
+Step 2: Electron detects process exit code ≠ 0
+Step 3: Error dialog displayed to user
+Step 4: Diagnostic information logged:
+        - Python executable path
+        - Server script path
+        - Environment variables
+        - Error messages
+Step 5: Application provides troubleshooting guidance
+
+Port Conflicts:
+Step 1: Port 8080-8090 range exhausted
+Step 2: find-free-port throws exception
+Step 3: Fallback to random port attempted
+Step 4: If still fails, error dialog shown
+Step 5: User advised to close conflicting applications
+
+Missing Dependencies:
+Step 1: Python import errors detected in stdout
+Step 2: Dependency check results parsed
+Step 3: Missing packages identified and logged
+Step 4: User notified with specific installation commands
+Step 5: Application continues with limited functionality
+
+5.2 RUNTIME ERROR HANDLING
+---------------------------
+Network Errors:
+- Connection timeouts: retry logic with exponential backoff
+- Server unavailable: health check failures trigger reconnection
+- Request failures: user notified, option to retry
+
+File Processing Errors:
+- Invalid image formats: user notified, format guidance provided
+- Corrupted files: error logged, processing skipped
+- File size limits: validation before processing
+- Insufficient memory: graceful degradation, user notified
+
+Model Inference Errors:
+- CUDA/GPU errors: fallback to CPU processing
+- Out of memory: image downscaling attempted
+- Model loading failures: application restart recommended
+
+5.3 USER INPUT VALIDATION
+--------------------------
+File Upload Validation:
+Step 1: File type checking (MIME type and extension)
+Step 2: File size validation (configurable limits)
+Step 3: Image dimensions validation
+Step 4: File corruption detection
+Step 5: User feedback for validation failures
+
+Parameter Validation:
+- Confidence thresholds: 0.0-1.0 range enforcement
+- Image quality settings: predefined value sets
+- Processing options: valid combinations only
+
+=======================================================
+6. PERFORMANCE OPTIMIZATION WORKFLOWS
+=======================================================
+
+6.1 MEMORY MANAGEMENT
+----------------------
+Python Backend:
+- Image objects released after processing
+- Model kept in memory for reuse
+- Garbage collection triggered after large operations
+- Memory usage monitoring and logging
+
+Electron Frontend:
+- Large image data cleared from DOM
+- Canvas contexts reset after processing
+- WebSocket message buffers managed
+- Developer tools memory profiling in debug mode
+
+6.2 PROCESSING OPTIMIZATION
+----------------------------
+Image Processing:
+- Image resizing for optimal inference speed
+- Batch processing for multiple images
+- Asynchronous processing with progress updates
+- CPU vs GPU processing decisions
+
+Model Inference:
+- Model warmup during startup
+- Input tensor reuse when possible
+- Output post-processing optimization
+- Confidence threshold pre-filtering
+
+6.3 UI RESPONSIVENESS
+---------------------
+- Non-blocking operations via Web Workers (when available)
+- Progress indicators for long operations  
+- Incremental result display
+- Background processing with foreground updates
+
+=======================================================
+7. SHUTDOWN AND CLEANUP WORKFLOW
+=======================================================
+
+7.1 GRACEFUL SHUTDOWN PROCESS
+------------------------------
+User Initiated Shutdown:
+Step 1: User clicks close button or selects Quit
+Step 2: before-quit event triggered in Electron
+Step 3: isQuitting flag set to true
+Step 4: Python backend shutdown initiated
+
+Python Backend Shutdown:
+Step 5: SIGTERM sent to Python process
+Step 6: FastAPI shutdown hooks executed:
+        - Active connections closed
+        - Background tasks cancelled
+        - Resources cleaned up
+Step 7: 5-second grace period for cleanup
+Step 8: SIGKILL sent if process doesn't exit
+Step 9: Process handle cleared
+
+Electron Shutdown:
+Step 10: All BrowserWindow instances closed
+Step 11: Main process cleanup:
+        - IPC handlers removed
+        - File watchers closed
+        - Timers cleared
+Step 12: Application exit
+
+7.2 EMERGENCY SHUTDOWN
+----------------------
+Unresponsive Process Handling:
+- Process monitoring with timeout detection
+- Force kill for hung processes
+- User notification of forceful termination
+- Cleanup of temporary files and resources
+
+Crash Recovery:
+- Crash dump generation (if configured)
+- Error reporting to logs
+- Safe restart procedures
+- User data preservation
+
+=======================================================
+8. SECURITY WORKFLOW
+=======================================================
+
+8.1 ELECTRON SECURITY MODEL
+----------------------------
+Process Isolation:
+- Main process handles system operations
+- Renderer process runs web content
+- No Node.js access in renderer
+- Preload script provides safe API bridge
+
+Content Security:
+- External URL blocking in navigation
+- File system access restricted
+- Remote content execution prevented
+- DevTools disabled in production
+
+8.2 DATA SECURITY
+------------------
+File Handling:
+- Temporary files in secure system directories
+- Automatic file cleanup after processing
+- No permanent storage of user images
+- Local processing (no cloud uploads)
+
+Network Security:
+- Localhost-only communication
+- No external API calls for core functionality
+- WebSocket communication over local connections
+- CORS headers properly configured
+
+=======================================================
+9. LOGGING AND MONITORING WORKFLOW
+=======================================================
+
+9.1 APPLICATION LOGGING
+------------------------
+Electron Main Process:
+- Startup and shutdown events
+- Process management activities
+- Error conditions and recovery
+- Performance metrics
+
+Python Backend:
+- Request processing logs
+- Model inference timing
+- Error conditions and stack traces
+- Resource usage monitoring
+
+Frontend:
+- User interaction events
+- API communication logs
+- Error boundary catches
+- Performance timing data
+
+9.2 DEBUGGING AND DIAGNOSTICS
+------------------------------
+Development Mode:
+- DevTools automatically opened
+- Detailed console logging
+- Source map support
+- Hot reload capabilities
+
+Production Mode:
+- Error logging to files
+- Performance metrics collection
+- Crash report generation
+- User-friendly error messages
+
+=======================================================
+END OF WORKFLOW DOCUMENTATION
+=======================================================
+
+This comprehensive workflow documentation covers the complete 
+operation of the Object Detection PoC application from startup 
+to shutdown, including all major processes, data flows, error 
+handling, and optimization strategies.
+
+Generated: October 2025
+Application: Object Detection PoC Electron  
+Version: 1.0.0

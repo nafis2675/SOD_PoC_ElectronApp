@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Object Detection PoC - Landing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/translations.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .mode-card {
+            transition: all 0.3s ease-in-out;
+        }
+        .mode-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #08a382 0%, #4ba265 100%);
+        }
+        .green-gradient {
+            background: linear-gradient(135deg, #35BF0F 0%, #5FBF1B 100%);
+        }
+        .green-hover:hover {
+            background: linear-gradient(135deg, #2ea70d 0%, #52a818 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-xl">
+        <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 text-center relative">
+            <!-- Language Toggle Button -->
+            <button id="language-toggle" class="language-toggle absolute top-4 right-4">
+                <i class="fas fa-language"></i>
+                <span data-translate="language_toggle">日本語</span>
+            </button>
+            
+            <div class="flex justify-center items-center mb-6">
+                <i class="fas fa-eye text-6xl mr-4"></i>
+                <h1 class="text-5xl font-bold" data-translate="app_title">Object Detection PoC</h1>
+            </div>
+            <p class="text-xl opacity-90 mb-4" data-translate="app_subtitle">Advanced YOLO-based Object Detection and Tracking System</p>
+            <p class="text-lg opacity-75" data-translate="choose_mode">Choose your detection mode to begin</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+        <!-- Detection Modes Grid -->
+        <div class="grid md:grid-cols-2 lg:grid-cols-2 gap-8 mb-12">
+            
+            <!-- Mode 1: Image Comparison (Current) -->
+            <div class="mode-card bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-gray-200 hover:border-blue-400">
+                <div class="p-8">
+                    <div class="flex items-center justify-center w-20 h-20 gradient-bg rounded-2xl mb-6 mx-auto">
+                        <i class="fas fa-balance-scale text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-900 mb-4 text-center" data-translate="image_comparison">Image Comparison</h3>
+                    <p class="text-gray-600 mb-6 text-center" data-translate="image_comparison_desc">Compare two images to detect changes in objects. Perfect for before/after analysis and object change detection.</p>
+                    
+                    <div class="space-y-3 mb-8">
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="upload_capture_images">Upload or capture two images</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="detailed_analysis">Detailed object detection analysis</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="side_by_side_comparison">Side-by-side comparison reports</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="adjustable_parameters">Adjustable detection parameters</span>
+                        </div>
+                    </div>
+                    
+                    <a href="/image-comparison" class="block w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl text-center transition duration-300">
+                        <i class="fas fa-arrow-right mr-2"></i><span data-translate="start_image_comparison">Start Image Comparison</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Mode 2: Real-time Video (Current) -->
+            <div class="mode-card bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-gray-200 hover:border-purple-400">
+                <div class="p-8">
+                    <div class="flex items-center justify-center w-20 h-20 bg-purple-600 rounded-2xl mb-6 mx-auto">
+                        <i class="fas fa-video text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-900 mb-4 text-center" data-translate="real_time_video">Real-time Video Detection</h3>
+                    <p class="text-gray-600 mb-6 text-center" data-translate="real_time_video_desc">Live object detection using your camera with real-time processing and instant feedback.</p>
+                    
+                    <div class="space-y-3 mb-8">
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="live_camera_processing">Live camera feed processing</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="real_time_tracking">Real-time object tracking</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span data-translate="fps_performance">Performance metrics (FPS)</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Screenshot capture</span>
+                        </div>
+                    </div>
+                    
+                    <a href="/video-detection" class="block w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 px-6 rounded-xl text-center transition duration-300">
+                        <i class="fas fa-arrow-right mr-2"></i><span data-translate="start_video_detection">Start Video Detection</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Mode 3: Object Tracking Dashboard (New) -->
+            <div class="mode-card bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-gray-200 hover:border-green-400">
+                <div class="p-8">
+                    <div class="flex items-center justify-center w-20 h-20 green-gradient rounded-2xl mb-6 mx-auto">
+                        <i class="fas fa-clipboard-check text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-900 mb-4 text-center" data-translate="tracking_dashboard">Object Tracking Dashboard</h3>
+                    <p class="text-gray-600 mb-6 text-center" data-translate="tracking_dashboard_desc">Monitor and track objects across multiple images with comprehensive status tracking inspired by inventory management.</p>
+                    
+                    <div class="space-y-3 mb-8">
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Pre-Op, Intra-Op, Post-Op workflow</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Object status tracking (Present/Missing)</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Visual dashboard with all COCO classes</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Change detection and alerts</span>
+                        </div>
+                    </div>
+                    
+                    <a href="/tracking-dashboard" class="block w-full green-gradient green-hover text-white font-semibold py-3 px-6 rounded-xl text-center transition duration-300">
+                        <i class="fas fa-arrow-right mr-2"></i><span data-translate="start_tracking_dashboard">Start Object Tracking</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Mode 4: Live Tracking Monitor (New) -->
+            <div class="mode-card bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-gray-200 hover:border-orange-400">
+                <div class="p-8">
+                    <div class="flex items-center justify-center w-20 h-20 bg-orange-500 rounded-2xl mb-6 mx-auto">
+                        <i class="fas fa-chart-line text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-gray-900 mb-4 text-center" data-translate="live_tracking_monitor">Live Tracking Monitor</h3>
+                    <p class="text-gray-600 mb-6 text-center" data-translate="live_tracking_desc">Real-time video monitoring with live object tracking status, baseline comparison, and change alerts.</p>
+                    
+                    <div class="space-y-3 mb-8">
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Live video with tracking overlay</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Baseline vs current comparison</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Missing/new object alerts</span>
+                        </div>
+                        <div class="flex items-center text-sm text-gray-600">
+                            <i class="fas fa-check text-green-500 mr-2"></i>
+                            <span>Real-time status dashboard</span>
+                        </div>
+                    </div>
+                    
+                    <a href="/live-tracking" class="block w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 px-6 rounded-xl text-center transition duration-300">
+                        <i class="fas fa-arrow-right mr-2"></i><span data-translate="start_live_tracking">Start Live Tracking</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features Overview -->
+        <div class="bg-white rounded-2xl shadow-xl p-8 mb-12">
+            <h2 class="text-3xl font-bold text-gray-900 mb-8 text-center" data-translate="system_features">System Features</h2>
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="text-center">
+                    <div class="flex items-center justify-center w-16 h-16 green-gradient rounded-2xl mb-4 mx-auto">
+                        <i class="fas fa-brain text-2xl text-white"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3" data-translate="advanced_ai_detection">Advanced AI Detection</h3>
+                    <p class="text-gray-600" data-translate="advanced_ai_desc">Powered by YOLO v12 with 80+ COCO object classes for comprehensive detection accuracy.</p>
+                </div>
+                <div class="text-center">
+                    <div class="flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl mb-4 mx-auto">
+                        <i class="fas fa-tachometer-alt text-2xl text-white"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3" data-translate="realtime_performance">Real-time Performance</h3>
+                    <p class="text-gray-600" data-translate="realtime_performance_desc">Optimized for speed with real-time processing capabilities and customizable parameters.</p>
+                </div>
+                <div class="text-center">
+                    <div class="flex items-center justify-center w-16 h-16 bg-purple-600 rounded-2xl mb-4 mx-auto">
+                        <i class="fas fa-mobile-alt text-2xl text-white"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-gray-900 mb-3" data-translate="multidevice_access">Multi-device Access</h3>
+                    <p class="text-gray-600" data-translate="multidevice_access_desc">Works on desktop, tablet, and mobile devices with responsive design and network access.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Network Access Info -->
+        <div class="bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl p-8 text-center">
+            <h3 class="text-2xl font-semibold text-gray-900 mb-4">
+                <i class="fas fa-wifi mr-2"></i><span data-translate="network_access_available">Network Access Available</span>
+            </h3>
+            <p class="text-gray-600 mb-6" data-translate="network_access_desc">Access this application from other devices on your network</p>
+            <a href="/network-access" class="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl transition duration-300">
+                <i class="fas fa-network-wired mr-2"></i>
+<span data-translate="view_network_guide">View Network Setup Guide</span>
+            </a>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p class="text-gray-400">Object Detection PoC - Advanced YOLO-based Detection System</p>
+        </div>
+    </footer>
+</body>
+</html>
+
+

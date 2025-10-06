@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Object Detection App</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/static/js/translations.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <div class="header-content" style="position: relative;">
+                    <!-- Language Toggle Button -->
+                    <button id="language-toggle" class="language-toggle" style="position: absolute; top: 0; right: 0;">
+                        <i class="fas fa-language"></i>
+                        <span data-translate="language_toggle">日本語</span>
+                    </button>
+                    
+                    <h1><i class="fas fa-eye"></i> <span data-translate="object_detection_app">Object Detection App</span></h1>
+                    <p data-translate="upload_images_subtitle">Upload, capture, or paste images to detect objects using YOLO AI</p>
+                    <div class="network-info">
+                        <a href="/network-access" class="network-link">
+                            <i class="fas fa-wifi"></i> <span data-translate="access_other_devices">Access from Other Devices</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="container">
+            <!-- Workflow Selection -->
+            <div class="workflow-selection">
+                <h2><i class="fas fa-route"></i> <span data-translate="choose_detection_mode">Choose Detection Mode</span></h2>
+                <div class="mode-selection">
+                    <div class="mode-card active" id="comparison-mode">
+                        <i class="fas fa-balance-scale"></i>
+                        <h3 data-translate="image_comparison">Image Comparison</h3>
+                        <p data-translate="image_comparison_desc">Compare two images to detect changes in objects</p>
+                        <button class="mode-select-btn" data-translate="select">Select</button>
+                    </div>
+                    <div class="mode-card" id="video-mode">
+                        <i class="fas fa-video"></i>
+                        <h3 data-translate="real_time_video">Real-time Video</h3>
+                        <p data-translate="real_time_video_desc">Live object detection from your camera</p>
+                        <button class="mode-select-btn" data-translate="select">Select</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image Comparison Workflow -->
+            <div id="comparison-workflow" class="workflow-container">
+                <!-- Workflow Progress -->
+                <div class="workflow-progress">
+                    <div class="step" id="step1">
+                        <div class="step-number">1</div>
+                        <div class="step-title" data-translate="first_image">First Image</div>
+                    </div>
+                    <div class="step-arrow">→</div>
+                    <div class="step" id="step2">
+                        <div class="step-number">2</div>
+                        <div class="step-title" data-translate="second_image">Second Image</div>
+                    </div>
+                    <div class="step-arrow">→</div>
+                    <div class="step" id="step3">
+                        <div class="step-number">3</div>
+                        <div class="step-title" data-translate="compare_results">Compare Results</div>
+                    </div>
+                </div>
+
+            <!-- Current Step Info -->
+            <div id="step-info" class="step-info">
+                <h2><i class="fas fa-arrow-right"></i> <span data-translate="step_1_upload_first">Step 1: Upload First Image</span></h2>
+                <p data-translate="step_1_description">Start by uploading, capturing, or pasting your first image for object detection.</p>
+            </div>
+
+            <!-- Image Input Section -->
+            <div class="input-section">
+                <div class="input-methods">
+                    <div class="input-method">
+                        <label for="file-input" class="input-button">
+                            <i class="fas fa-upload"></i>
+                            <span id="upload-text">Upload First Image</span>
+                            <input type="file" id="file-input" accept="image/*" style="display: none;">
+                        </label>
+                    </div>
+                    
+                    <div class="input-method">
+                        <button id="camera-btn" class="input-button">
+                            <i class="fas fa-camera"></i>
+                            <span id="camera-text">Take First Photo</span>
+                        </button>
+                    </div>
+                    
+                    <div class="input-method">
+                        <button id="paste-btn" class="input-button">
+                            <i class="fas fa-clipboard"></i>
+                            <span id="paste-text">Paste First Image</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Camera Modal -->
+                <div id="camera-modal" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h3 data-translate="camera_capture">Camera Capture</h3>
+                            <span class="close">&times;</span>
+                        </div>
+                        <div class="camera-container">
+                            <video id="camera-video" autoplay></video>
+                            <canvas id="camera-canvas" style="display: none;"></canvas>
+                        </div>
+                        <div class="camera-controls">
+                            <button id="capture-btn" class="btn btn-primary">
+                                <i class="fas fa-camera"></i> <span data-translate="capture">Capture</span>
+                            </button>
+                            <button id="camera-close-btn" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> <span data-translate="close">Close</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detection Parameters -->
+                <div class="parameters-section">
+                    <h3><i class="fas fa-sliders-h"></i> <span data-translate="detection_parameters">Detection Parameters</span></h3>
+                    <div class="parameter-grid">
+                        <div class="parameter">
+                            <label for="conf-threshold" data-translate="confidence_threshold_label">Confidence Threshold:</label>
+                            <input type="range" id="conf-threshold" min="0.05" max="0.95" step="0.05" value="0.50">
+                            <span id="conf-value">0.50</span>
+                        </div>
+                        <div class="parameter">
+                            <label for="iou-threshold" data-translate="iou_threshold_label">IoU Threshold:</label>
+                            <input type="range" id="iou-threshold" min="0.1" max="0.9" step="0.05" value="0.15">
+                            <span id="iou-value">0.15</span>
+                        </div>
+                        <div class="parameter">
+                            <label for="max-detection" data-translate="max_detections_label">Max Detections:</label>
+                            <input type="number" id="max-detection" min="10" max="1000" step="10" value="500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Individual Results Section -->
+            <div id="individual-results" class="results-section" style="display: none;">
+                <h2><i class="fas fa-chart-bar"></i> <span id="current-image-title">Image 1</span> <span data-translate="detection_results">Detection Results</span></h2>
+                
+                <!-- Single Image Display -->
+                <div class="single-image-container">
+                    <div class="image-panel">
+                        <h3 data-translate="original_image">Original Image</h3>
+                        <img id="current-original-image" alt="Original Image">
+                    </div>
+                    <div class="image-panel">
+                        <h3 data-translate="detected_objects">Detected Objects</h3>
+                        <img id="current-annotated-image" alt="Annotated Image">
+                    </div>
+                </div>
+
+                <!-- Detection Report -->
+                <div class="report-section">
+                    <div class="report-summary">
+                        <div class="stat-card">
+                            <div class="stat-value" id="current-total-objects">0</div>
+                            <div class="stat-label" data-translate="total_objects">Total Objects</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="current-unique-classes">0</div>
+                            <div class="stat-label" data-translate="unique_classes_label">Unique Classes</div>
+                        </div>
+                    </div>
+                    
+                    <div class="report-details">
+                        <div class="class-counts">
+                            <h4><i class="fas fa-list"></i> <span data-translate="object_counts_by_class">Object Counts by Class</span></h4>
+                            <div id="current-class-counts-list"></div>
+                        </div>
+                        
+                        <div class="detections-list">
+                            <h4><i class="fas fa-search"></i> <span data-translate="detailed_detections">Detailed Detections</span></h4>
+                            <div id="current-detections-table"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Next Step Button -->
+                <div class="action-buttons">
+                    <button id="continue-btn" class="btn btn-primary">
+                        <i class="fas fa-arrow-right"></i> <span id="continue-text" data-translate="continue_to_image_2">Continue to Image 2</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Both Images Summary -->
+            <div id="both-images-summary" class="results-section" style="display: none;">
+                <h2><i class="fas fa-images"></i> <span data-translate="both_images_processed">Both Images Processed</span></h2>
+                
+                <div class="both-images-container">
+                    <div class="image-summary-panel">
+                        <h3 data-translate="image_1">Image 1</h3>
+                        <img id="summary-image1-annotated" alt="Image 1">
+                        <div class="summary-stats">
+                            <span id="summary-image1-objects">0 <span data-translate="objects_count">objects</span></span>
+                        </div>
+                    </div>
+                    <div class="vs-separator" data-translate="vs">VS</div>
+                    <div class="image-summary-panel">
+                        <h3 data-translate="image_2">Image 2</h3>
+                        <img id="summary-image2-annotated" alt="Image 2">
+                        <div class="summary-stats">
+                            <span id="summary-image2-objects">0 <span data-translate="objects_count">objects</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button id="view-comparison-btn" class="btn btn-info">
+                        <i class="fas fa-balance-scale"></i> <span data-translate="view_detailed_comparison">View Detailed Comparison</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parameter Adjustment Section (Cell 8) -->
+            <div id="parameter-adjustment" class="results-section" style="display: none;">
+                <h2><i class="fas fa-sliders-h"></i> <span data-translate="parameter_adjustment_optional">Parameter Adjustment (Optional)</span></h2>
+                <p data-translate="parameter_adjustment_description">Adjust detection parameters to find even more objects. Lower values detect more objects but may include false positives.</p>
+                
+                <div class="adjustment-parameters">
+                    <div class="parameter-grid">
+                        <div class="parameter">
+                            <label for="new-conf-threshold" data-translate="new_confidence_threshold">New Confidence Threshold:</label>
+                            <input type="range" id="new-conf-threshold" min="0.05" max="0.95" step="0.01" value="0.50">
+                            <span id="new-conf-value">0.50</span>
+                        </div>
+                        <div class="parameter">
+                            <label for="new-iou-threshold" data-translate="new_iou_threshold">New IoU Threshold:</label>
+                            <input type="range" id="new-iou-threshold" min="0.1" max="0.9" step="0.05" value="0.15">
+                            <span id="new-iou-value">0.15</span>
+                        </div>
+                        <div class="parameter">
+                            <label for="new-max-detection" data-translate="new_max_detections">New Max Detections:</label>
+                            <input type="number" id="new-max-detection" min="100" max="2000" step="100" value="1000">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button id="adjust-parameters-btn" class="btn btn-warning">
+                        <i class="fas fa-cogs"></i> <span data-translate="reanalyze_with_new_parameters">Re-analyze with New Parameters</span>
+                    </button>
+                    <button id="skip-adjustment-btn" class="btn btn-secondary">
+                        <i class="fas fa-arrow-right"></i> <span data-translate="skip_adjustment">Skip Adjustment</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Results Saving Section (Cell 9) -->
+            <div id="results-saving" class="results-section" style="display: none;">
+                <h2><i class="fas fa-save"></i> <span data-translate="save_results">Save Results</span></h2>
+                <p data-translate="download_results_description">Download your detection results and comparison report.</p>
+                
+                <div class="save-options">
+                    <div class="save-preview">
+                        <h4 data-translate="report_preview">Report Preview:</h4>
+                        <div id="report-preview" class="report-preview-text"></div>
+                    </div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button id="download-report-btn" class="btn btn-success">
+                        <i class="fas fa-download"></i> <span data-translate="download_report">Download Report</span>
+                    </button>
+                    <button id="download-images-btn" class="btn btn-info">
+                        <i class="fas fa-images"></i> <span data-translate="download_images">Download Images</span>
+                    </button>
+                    <button id="start-over-btn" class="btn btn-primary">
+                        <i class="fas fa-refresh"></i> <span data-translate="start_over">Start Over</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Comparison Section -->
+            <div id="comparison-section" class="comparison-section" style="display: none;">
+                <h2><i class="fas fa-balance-scale"></i> <span data-translate="image_comparison_title">Image Comparison</span></h2>
+                
+                <div class="comparison-images">
+                    <div class="comparison-panel">
+                        <h3 data-translate="image_1">Image 1</h3>
+                        <img id="compare-image1" alt="Image 1">
+                        <div class="comparison-stats">
+                            <span id="compare-objects1">0 <span data-translate="objects_count">objects</span></span>
+                        </div>
+                    </div>
+                    <div class="comparison-panel">
+                        <h3 data-translate="image_2">Image 2</h3>
+                        <img id="compare-image2" alt="Image 2">
+                        <div class="comparison-stats">
+                            <span id="compare-objects2">0 <span data-translate="objects_count">objects</span></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="comparison-results">
+                    <div class="comparison-summary">
+                        <div class="comparison-stat">
+                            <div class="stat-value" id="object-change">0</div>
+                            <div class="stat-label" data-translate="change_in_objects">Change in Objects</div>
+                        </div>
+                    </div>
+                    
+                    <div class="comparison-details">
+                        <div class="class-changes">
+                            <h4><i class="fas fa-exchange-alt"></i> <span data-translate="class_changes">Class Changes</span></h4>
+                            <div id="class-changes-table"></div>
+                        </div>
+                        
+                        <div class="change-highlights">
+                            <div class="new-classes">
+                                <h4><i class="fas fa-plus-circle"></i> <span data-translate="new_objects_title">New Objects</span></h4>
+                                <div id="new-classes-list"></div>
+                            </div>
+                            <div class="removed-classes">
+                                <h4><i class="fas fa-minus-circle"></i> <span data-translate="removed_objects">Removed Objects</span></h4>
+                                <div id="removed-classes-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Comparison Navigation -->
+                <div class="action-buttons">
+                    <button id="adjust-params-from-comparison-btn" class="btn btn-warning">
+                        <i class="fas fa-sliders-h"></i> <span data-translate="adjust_parameters">Adjust Parameters</span>
+                    </button>
+                    <button id="save-from-comparison-btn" class="btn btn-success">
+                        <i class="fas fa-save"></i> <span data-translate="save_results">Save Results</span>
+                    </button>
+                    <button id="restart-workflow-btn" class="btn btn-primary">
+                        <i class="fas fa-refresh"></i> <span data-translate="start_new_comparison">Start New Comparison</span>
+                    </button>
+                </div>
+            </div>
+            </div>
+
+            <!-- Real-time Video Workflow -->
+            <div id="video-workflow" class="workflow-container" style="display: none;">
+                <div class="video-header">
+                    <h2><i class="fas fa-video"></i> <span data-translate="real_time_object_detection">Real-time Object Detection</span></h2>
+                    <p data-translate="real_time_description">Live object detection with your camera. Objects are detected and highlighted in real-time.</p>
+                </div>
+
+                <!-- Video Controls -->
+                <div class="video-controls">
+                    <div class="control-group">
+                        <button id="start-video-btn" class="btn btn-success">
+                            <i class="fas fa-play"></i> <span data-translate="start_camera">Start Camera</span>
+                        </button>
+                        <button id="stop-video-btn" class="btn" style="display: none; background: linear-gradient(135deg, #35BF0F 0%, #5FBF1B 100%); color: white;">
+                            <i class="fas fa-stop"></i> <span data-translate="stop_camera">Stop Camera</span>
+                        </button>
+                        <button id="capture-screenshot-btn" class="btn btn-info" style="display: none;">
+                            <i class="fas fa-camera"></i> <span data-translate="capture_screenshot">Capture Screenshot</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Tracking Controls -->
+                    <div class="tracking-controls" id="tracking-controls" style="display: none;">
+                        <div class="tracking-header">
+                            <h4><i class="fas fa-clipboard-check"></i> <span data-translate="inventory_tracking">Inventory Tracking</span></h4>
+                            <p data-translate="monitor_changes_description">Monitor changes in detected objects over time</p>
+                        </div>
+                        <div class="tracking-buttons">
+                            <button id="start-tracking-btn" class="btn btn-warning">
+                                <i class="fas fa-play-circle"></i> <span data-translate="start_tracking">Start Tracking</span>
+                            </button>
+                            <button id="stop-tracking-btn" class="btn btn-secondary" style="display: none;">
+                                <i class="fas fa-stop-circle"></i> <span data-translate="stop_tracking">Stop Tracking</span>
+                            </button>
+                            <button id="view-tracking-report-btn" class="btn btn-info" style="display: none;">
+                                <i class="fas fa-chart-line"></i> <span data-translate="view_report">View Report</span>
+                            </button>
+                        </div>
+                        <div id="tracking-status" class="tracking-status" style="display: none;">
+                            <span id="tracking-duration">00:00</span> - 
+                            <span id="tracking-changes">0 <span data-translate="changes_detected_count">changes detected</span></span>
+                        </div>
+                    </div>
+                    
+                    <!-- Video Parameters -->
+                    <div class="video-parameters">
+                        <h4><i class="fas fa-sliders-h"></i> <span data-translate="detection_settings">Detection Settings</span></h4>
+                        <div class="parameter-grid">
+                            <div class="parameter">
+                                <label for="video-conf-threshold" data-translate="confidence_short">Confidence:</label>
+                                <input type="range" id="video-conf-threshold" min="0.1" max="0.9" step="0.05" value="0.50">
+                                <span id="video-conf-value">0.50</span>
+                            </div>
+                            <div class="parameter">
+                                <label for="video-iou-threshold" data-translate="iou_short">IoU:</label>
+                                <input type="range" id="video-iou-threshold" min="0.1" max="0.9" step="0.05" value="0.15">
+                                <span id="video-iou-value">0.15</span>
+                            </div>
+                            <div class="parameter">
+                                <label for="video-max-detection" data-translate="max_objects_label">Max Objects:</label>
+                                <input type="number" id="video-max-detection" min="10" max="200" step="10" value="100">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Video Display -->
+                <div class="video-display">
+                    <div class="video-container">
+                        <video id="video-stream" autoplay playsinline muted style="display: none;"></video>
+                        <canvas id="video-canvas"></canvas>
+                        <div id="video-placeholder" class="video-placeholder">
+                            <i class="fas fa-video-slash"></i>
+                            <p data-translate="click_start_camera_description">Click "Start Camera" to begin real-time detection</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Real-time Stats -->
+                    <div class="video-stats">
+                        <div class="stat-card">
+                            <div class="stat-value" id="video-objects-count">0</div>
+                            <div class="stat-label" data-translate="objects_detected_label">Objects Detected</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="video-fps">0</div>
+                            <div class="stat-label" data-translate="fps_label">FPS</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="video-unique-classes">0</div>
+                            <div class="stat-label" data-translate="unique_classes_stats">Unique Classes</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Detection Results -->
+                <div class="live-results">
+                    <h3><i class="fas fa-list"></i> <span id="results-title" data-translate="live_detection_results">Live Detection Results</span></h3>
+                    
+                    <!-- Normal Detection Results -->
+                    <div id="normal-results" class="results-container">
+                        <div class="detected-objects">
+                            <h4 data-translate="currently_detected">Currently Detected:</h4>
+                            <div id="live-objects-list" class="objects-list">
+                                <p class="text-muted" data-translate="no_objects_detected_yet">No objects detected yet</p>
+                            </div>
+                        </div>
+                        <div class="class-counts">
+                            <h4 data-translate="object_counts">Object Counts:</h4>
+                            <div id="live-class-counts" class="class-counts-list">
+                                <p class="text-muted" data-translate="start_detection_to_see_counts">Start detection to see counts</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tracking Results -->
+                    <div id="tracking-results" class="results-container" style="display: none;">
+                        <div class="tracking-comparison">
+                            <div class="baseline-objects">
+                                <h4><i class="fas fa-archive"></i> <span data-translate="baseline_objects">Baseline (Start):</span></h4>
+                                <div id="baseline-objects-list" class="objects-list">
+                                    <p class="text-muted" data-translate="no_baseline_set">No baseline set</p>
+                                </div>
+                            </div>
+                            <div class="current-objects">
+                                <h4><i class="fas fa-eye"></i> <span data-translate="currently_detected_tracking">Currently Detected:</span></h4>
+                                <div id="tracking-objects-list" class="objects-list">
+                                    <p class="text-muted" data-translate="no_objects_detected_yet">No objects detected</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="changes-summary">
+                            <div class="missing-items">
+                                <h4><i class="fas fa-minus-circle text-danger"></i> <span data-translate="missing_items">Missing Items:</span></h4>
+                                <div id="missing-items-list" class="changes-list">
+                                    <p class="text-muted" data-translate="no_missing_items">No missing items</p>
+                                </div>
+                            </div>
+                            <div class="new-items">
+                                <h4><i class="fas fa-plus-circle text-success"></i> <span data-translate="new_items">New Items:</span></h4>
+                                <div id="new-items-list" class="changes-list">
+                                    <p class="text-muted" data-translate="no_new_items">No new items</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tracking Report Modal -->
+                <div id="tracking-report-modal" class="modal" style="display: none;">
+                    <div class="modal-content tracking-modal">
+                        <div class="modal-header">
+                            <h3><i class="fas fa-chart-line"></i> <span data-translate="inventory_tracking_report">Inventory Tracking Report</span></h3>
+                            <span class="close" id="report-modal-close">&times;</span>
+                        </div>
+                        <div class="modal-body">
+                            <div class="report-summary">
+                                <div class="summary-stats">
+                                    <div class="stat-item">
+                                        <span class="stat-label" data-translate="duration">Duration:</span>
+                                        <span id="report-duration">--:--</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label" data-translate="total_changes">Total Changes:</span>
+                                        <span id="report-total-changes">0</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label" data-translate="items_removed">Items Removed:</span>
+                                        <span id="report-removed-count">0</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label" data-translate="items_added">Items Added:</span>
+                                        <span id="report-added-count">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="report-details">
+                                <h4 data-translate="change_timeline">Change Timeline:</h4>
+                                <div id="report-timeline" class="timeline">
+                                    <p class="text-muted" data-translate="no_changes_recorded">No changes recorded</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button id="download-tracking-report" class="btn btn-success">
+                                <i class="fas fa-download"></i> <span data-translate="download_tracking_report">Download Report</span>
+                            </button>
+                            <button id="close-report-modal" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> <span data-translate="close">Close</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Video Actions -->
+                <div class="video-actions">
+                    <button id="back-to-selection-btn" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> <span data-translate="back_to_mode_selection">Back to Mode Selection</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading Overlay -->
+            <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                <div class="loading-spinner">
+                    <i class="fas fa-cog fa-spin"></i>
+                    <p id="loading-text" data-translate="processing_image">Processing image...</p>
+                </div>
+            </div>
+
+            <!-- Toast Notifications -->
+            <div id="toast-container" class="toast-container"></div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js?v=2.1"></script>
+    <script src="/static/js/desktop-integration.js"></script>
+</body>
+</html>

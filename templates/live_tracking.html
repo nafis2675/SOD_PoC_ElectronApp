@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Tracking Monitor - PoC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="/static/js/translations.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .object-card {
+            transition: all 0.2s ease-in-out;
+        }
+        .object-card.detected {
+            background-color: #ecfdf5;
+            border-color: #35BF0F;
+            box-shadow: 0 2px 4px rgba(53, 191, 15, 0.2);
+        }
+        .object-card.missing {
+            background-color: #fef2f2;
+            border-color: #ef4444;
+            box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);
+        }
+        .object-card.new {
+            background-color: #f0f9ff;
+            border-color: #3b82f6;
+            box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+            animation: pulse 2s infinite;
+        }
+        .status-dot.detected { background-color: #35BF0F; }
+        .status-dot.missing { background-color: #ef4444; }
+        .status-dot.new { background-color: #3b82f6; }
+        .tracking-active { 
+            border: 2px solid #35BF0F;
+            box-shadow: 0 0 10px rgba(53, 191, 15, 0.3);
+        }
+        .change-alert {
+            animation: slideInRight 0.5s ease-out;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .green-gradient {
+            background: linear-gradient(135deg, #35BF0F 0%, #5FBF1B 100%);
+        }
+        .green-gradient:hover {
+            background: linear-gradient(135deg, #2ea70d 0%, #52a818 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div class="flex flex-col min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-md z-10">
+            <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center relative">
+                <!-- Language Toggle Button -->
+                <button id="language-toggle" class="language-toggle light absolute top-2 right-4">
+                    <i class="fas fa-language"></i>
+                    <span data-translate="language_toggle">日本語</span>
+                </button>
+                
+                <div class="flex items-center">
+                    <a href="/" class="mr-6 text-blue-600 hover:text-blue-700 transition-colors">
+                        <i class="fas fa-arrow-left mr-2"></i><span data-translate="back_to_home">Back to Home</span>
+                    </a>
+                    <h1 class="text-2xl font-bold text-gray-900" data-translate="live_tracking_monitor">Live Tracking Monitor</h1>
+                </div>
+                <div id="tracking-status-badge" class="px-4 py-2 rounded-full text-sm font-semibold transition-colors bg-gray-200 text-gray-800" data-translate="status_idle">
+                    STATUS: IDLE
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow flex flex-col lg:flex-row max-w-7xl mx-auto py-6 px-4 gap-6 w-full">
+
+            <!-- Left Panel: Video Feed & Controls -->
+            <div class="w-full lg:w-2/3 flex flex-col gap-4">
+                
+                <!-- Video Display -->
+                <div class="bg-white rounded-xl shadow-lg p-4">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700 flex items-center">
+                        <i class="fas fa-video mr-2"></i>Live Video Feed
+                        <span id="recording-indicator" class="ml-auto hidden">
+                            <span class="inline-flex items-center">
+                                <span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-red-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500 mr-2"></span>
+                                <span class="text-sm text-red-600 font-medium">TRACKING</span>
+                            </span>
+                        </span>
+                    </h2>
+                    
+                    <div class="relative bg-black rounded-lg overflow-hidden">
+                        <video id="video-stream" class="w-full h-auto max-h-96" autoplay playsinline muted style="display: none;"></video>
+                        <canvas id="video-canvas" class="w-full h-auto max-h-96"></canvas>
+                        <div id="video-placeholder" class="flex items-center justify-center h-96 text-gray-500">
+                            <div class="text-center">
+                                <i class="fas fa-video-slash text-6xl mb-4"></i>
+                                <p class="text-lg">Click "Start Camera" to begin live tracking</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Video Overlay Stats -->
+                        <div id="video-overlay" class="absolute top-4 left-4 hidden">
+                            <div class="bg-black bg-opacity-60 text-white px-3 py-2 rounded-lg text-sm">
+                                <div class="flex items-center space-x-4">
+                                    <span><i class="fas fa-eye mr-1"></i><span id="live-objects-count">0</span> objects</span>
+                                    <span><i class="fas fa-tachometer-alt mr-1"></i><span id="fps-counter">0</span> FPS</span>
+                                    <span><i class="fas fa-clock mr-1"></i><span id="tracking-timer">00:00</span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="bg-white rounded-xl shadow-lg p-4">
+                    <div class="flex flex-wrap gap-3 mb-4">
+                        <button id="start-camera-btn" class="flex-1 min-w-32 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition">
+                            <i class="fas fa-play mr-2"></i>Start Camera
+                        </button>
+                        <button id="stop-camera-btn" class="flex-1 min-w-32 bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-lg transition hidden">
+                            <i class="fas fa-stop mr-2"></i>Stop Camera
+                        </button>
+                        <button id="set-baseline-btn" class="flex-1 min-w-32 green-gradient text-white font-semibold py-3 px-4 rounded-lg transition hover:bg-green-700 disabled:opacity-50" disabled>
+                            <i class="fas fa-bookmark mr-2"></i>Set Baseline
+                        </button>
+                        <button id="start-tracking-btn" class="flex-1 min-w-32 bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 px-4 rounded-lg transition disabled:opacity-50" disabled>
+                            <i class="fas fa-play-circle mr-2"></i>Start Tracking
+                        </button>
+                        <button id="stop-tracking-btn" class="flex-1 min-w-32 bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-4 rounded-lg transition hidden">
+                            <i class="fas fa-stop-circle mr-2"></i>Stop Tracking
+                        </button>
+                    </div>
+
+                    <!-- Detection Parameters -->
+                    <div class="border-t pt-4">
+                        <h3 class="text-lg font-semibold mb-3 text-gray-700">Detection Settings</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Confidence Threshold</label>
+                                <input type="range" id="conf-threshold" min="0.1" max="0.9" step="0.05" value="0.25" class="w-full">
+                                <span id="conf-value" class="text-sm text-gray-500">0.25</span>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">IoU Threshold</label>
+                                <input type="range" id="iou-threshold" min="0.1" max="0.9" step="0.05" value="0.45" class="w-full">
+                                <span id="iou-value" class="text-sm text-gray-500">0.45</span>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">Max Objects</label>
+                                <input type="number" id="max-objects" min="10" max="200" step="10" value="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Tracking Dashboard -->
+            <div class="w-full lg:w-1/3 flex flex-col gap-4">
+                
+                <!-- Status Summary -->
+                <div class="bg-white rounded-xl shadow-lg p-4">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-700">Tracking Status</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="text-center p-3 bg-green-100 rounded-lg">
+                            <div id="baseline-count" class="text-2xl font-bold text-green-800">0</div>
+                            <div class="text-sm text-green-600">Baseline Objects</div>
+                        </div>
+                        <div class="text-center p-3 bg-blue-100 rounded-lg">
+                            <div id="current-count" class="text-2xl font-bold text-blue-800">0</div>
+                            <div class="text-sm text-blue-600">Current Objects</div>
+                        </div>
+                        <div class="text-center p-3 bg-red-100 rounded-lg">
+                            <div id="missing-count" class="text-2xl font-bold text-red-800">0</div>
+                            <div class="text-sm text-red-600">Missing</div>
+                        </div>
+                        <div class="text-center p-3 bg-purple-100 rounded-lg">
+                            <div id="new-count" class="text-2xl font-bold text-purple-800">0</div>
+                            <div class="text-sm text-purple-600">New Objects</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Changes Alert -->
+                <div id="changes-alert" class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 hidden">
+                    <h4 class="font-semibold text-yellow-800 mb-2">
+                        <i class="fas fa-exclamation-triangle mr-2"></i>Changes Detected
+                    </h4>
+                    <div id="changes-list" class="text-sm text-yellow-700 space-y-1">
+                        <!-- Changes will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Object Status Grid -->
+                <div class="bg-white rounded-xl shadow-lg p-4 flex-grow">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold text-gray-700">Object Status</h3>
+                        <div class="flex gap-2 text-xs">
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 rounded-full bg-green-500 mr-1"></div>
+                                <span>Present</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 rounded-full bg-red-500 mr-1"></div>
+                                <span>Missing</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 rounded-full bg-blue-500 mr-1"></div>
+                                <span>New</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="objects-grid" class="grid grid-cols-3 gap-2 max-h-96 overflow-y-auto">
+                        <!-- Object status cards will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Tracking Log -->
+                <div class="bg-white rounded-xl shadow-lg p-4">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-700">Activity Log</h3>
+                    <div id="activity-log" class="space-y-2 max-h-48 overflow-y-auto text-sm">
+                        <div class="text-gray-500 italic">No activity yet</div>
+                    </div>
+                    <button id="download-log-btn" class="mt-3 w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg transition text-sm">
+                        <i class="fas fa-download mr-2"></i>Download Activity Log
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // COCO Classes
+        const cocoClasses = [
+            'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat', 'traffic light',
+            'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow',
+            'elephant', 'bear', 'zebra', 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie', 'suitcase', 'frisbee',
+            'skis', 'snowboard', 'sports ball', 'kite', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard',
+            'tennis racket', 'bottle', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple',
+            'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'chair', 'couch',
+            'potted plant', 'bed', 'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote', 'keyboard', 'cell phone',
+            'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear',
+            'hair drier', 'toothbrush'
+        ];
+
+        // State management
+        let isTracking = false;
+        let baselineObjects = new Set();
+        let currentObjects = new Set();
+        let activityLog = [];
+        let trackingStartTime = null;
+        let fpsCounter = 0;
+        let lastFrameTime = 0;
+        
+        // WebSocket connection
+        let ws = null;
+        let mediaStream = null;
+        
+        // DOM elements
+        const videoStream = document.getElementById('video-stream');
+        const videoCanvas = document.getElementById('video-canvas');
+        const videoPlaceholder = document.getElementById('video-placeholder');
+        const videoOverlay = document.getElementById('video-overlay');
+        const trackingStatusBadge = document.getElementById('tracking-status-badge');
+        const recordingIndicator = document.getElementById('recording-indicator');
+        
+        // Control buttons
+        const startCameraBtn = document.getElementById('start-camera-btn');
+        const stopCameraBtn = document.getElementById('stop-camera-btn');
+        const setBaselineBtn = document.getElementById('set-baseline-btn');
+        const startTrackingBtn = document.getElementById('start-tracking-btn');
+        const stopTrackingBtn = document.getElementById('stop-tracking-btn');
+        
+        // Parameters
+        const confThreshold = document.getElementById('conf-threshold');
+        const iouThreshold = document.getElementById('iou-threshold');
+        const maxObjects = document.getElementById('max-objects');
+        const confValue = document.getElementById('conf-value');
+        const iouValue = document.getElementById('iou-value');
+        
+        // Status displays
+        const baselineCountEl = document.getElementById('baseline-count');
+        const currentCountEl = document.getElementById('current-count');
+        const missingCountEl = document.getElementById('missing-count');
+        const newCountEl = document.getElementById('new-count');
+        const objectsGrid = document.getElementById('objects-grid');
+        const changesAlert = document.getElementById('changes-alert');
+        const changesList = document.getElementById('changes-list');
+        const activityLogEl = document.getElementById('activity-log');
+        const downloadLogBtn = document.getElementById('download-log-btn');
+        
+        // Overlay elements
+        const liveObjectsCount = document.getElementById('live-objects-count');
+        const fpsCounterEl = document.getElementById('fps-counter');
+        const trackingTimer = document.getElementById('tracking-timer');
+
+        // Initialize
+        function init() {
+            // Parameter controls
+            confThreshold.addEventListener('input', (e) => {
+                confValue.textContent = e.target.value;
+            });
+            iouThreshold.addEventListener('input', (e) => {
+                iouValue.textContent = e.target.value;
+            });
+
+            // Control buttons
+            startCameraBtn.addEventListener('click', startCamera);
+            stopCameraBtn.addEventListener('click', stopCamera);
+            setBaselineBtn.addEventListener('click', setBaseline);
+            startTrackingBtn.addEventListener('click', startTracking);
+            stopTrackingBtn.addEventListener('click', stopTracking);
+            downloadLogBtn.addEventListener('click', downloadActivityLog);
+
+            // Initialize displays
+            renderObjectsGrid();
+            updateStatusCounts();
+        }
+
+        async function startCamera() {
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 }
+                });
+                
+                videoStream.srcObject = mediaStream;
+                videoPlaceholder.style.display = 'none';
+                videoOverlay.classList.remove('hidden');
+                
+                // Update UI
+                startCameraBtn.classList.add('hidden');
+                stopCameraBtn.classList.remove('hidden');
+                setBaselineBtn.disabled = false;
+                
+                logActivity('Camera started', 'info');
+                startVideoProcessing();
+                
+            } catch (error) {
+                console.error('Camera error:', error);
+                alert('Failed to access camera. Please check permissions.');
+            }
+        }
+
+        function stopCamera() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            
+            videoPlaceholder.style.display = 'flex';
+            videoOverlay.classList.add('hidden');
+            
+            // Update UI
+            startCameraBtn.classList.remove('hidden');
+            stopCameraBtn.classList.add('hidden');
+            setBaselineBtn.disabled = true;
+            startTrackingBtn.disabled = true;
+            
+            if (isTracking) {
+                stopTracking();
+            }
+            
+            logActivity('Camera stopped', 'info');
+        }
+
+        function startVideoProcessing() {
+            const clientId = 'tracking_' + Date.now();
+            ws = new WebSocket(`ws://${window.location.host}/ws/video/${clientId}`);
+            
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+                processVideoFrames();
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.success) {
+                    handleDetectionResult(data);
+                }
+            };
+            
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        function processVideoFrames() {
+            if (!ws || !videoStream.srcObject) return;
+            
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            function captureFrame() {
+                if (!ws || !videoStream.srcObject) return;
+                
+                canvas.width = videoStream.videoWidth;
+                canvas.height = videoStream.videoHeight;
+                ctx.drawImage(videoStream, 0, 0);
+                
+                const frameData = canvas.toDataURL('image/jpeg', 0.8);
+                
+                ws.send(JSON.stringify({
+                    action: 'process_frame',
+                    frame: frameData,
+                    conf_threshold: parseFloat(confThreshold.value),
+                    iou_threshold: parseFloat(iouThreshold.value),
+                    max_detection: parseInt(maxObjects.value)
+                }));
+                
+                // Calculate FPS
+                const now = Date.now();
+                if (lastFrameTime) {
+                    fpsCounter = Math.round(1000 / (now - lastFrameTime));
+                    fpsCounterEl.textContent = fpsCounter;
+                }
+                lastFrameTime = now;
+                
+                // Update timer if tracking
+                if (isTracking && trackingStartTime) {
+                    const elapsed = Math.floor((now - trackingStartTime) / 1000);
+                    const minutes = Math.floor(elapsed / 60);
+                    const seconds = elapsed % 60;
+                    trackingTimer.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+                
+                setTimeout(captureFrame, 100); // ~10 FPS
+            }
+            
+            captureFrame();
+        }
+
+        function handleDetectionResult(data) {
+            currentObjects = new Set(Object.keys(data.class_counts || {}));
+            liveObjectsCount.textContent = data.total_objects || 0;
+            
+            if (isTracking) {
+                checkForChanges();
+            }
+            
+            renderObjectsGrid();
+            updateStatusCounts();
+        }
+
+        function setBaseline() {
+            baselineObjects = new Set(currentObjects);
+            setBaselineBtn.textContent = 'Baseline Set ✓';
+            setBaselineBtn.disabled = true;
+            startTrackingBtn.disabled = false;
+            
+            logActivity(`Baseline set with ${baselineObjects.size} objects`, 'success');
+        }
+
+        function startTracking() {
+            if (baselineObjects.size === 0) {
+                alert('Please set a baseline first');
+                return;
+            }
+            
+            isTracking = true;
+            trackingStartTime = Date.now();
+            
+            // Update UI
+            startTrackingBtn.classList.add('hidden');
+            stopTrackingBtn.classList.remove('hidden');
+            recordingIndicator.classList.remove('hidden');
+            trackingStatusBadge.textContent = 'STATUS: TRACKING';
+            trackingStatusBadge.className = 'px-4 py-2 rounded-full text-sm font-semibold transition-colors bg-green-500 text-white';
+            videoCanvas.classList.add('tracking-active');
+            
+            logActivity('Tracking started', 'success');
+        }
+
+        function stopTracking() {
+            isTracking = false;
+            trackingStartTime = null;
+            
+            // Update UI
+            startTrackingBtn.classList.remove('hidden');
+            stopTrackingBtn.classList.add('hidden');
+            recordingIndicator.classList.add('hidden');
+            trackingStatusBadge.textContent = 'STATUS: IDLE';
+            trackingStatusBadge.className = 'px-4 py-2 rounded-full text-sm font-semibold transition-colors bg-gray-200 text-gray-800';
+            videoCanvas.classList.remove('tracking-active');
+            changesAlert.classList.add('hidden');
+            
+            logActivity('Tracking stopped', 'info');
+        }
+
+        function checkForChanges() {
+            const missingObjects = [...baselineObjects].filter(obj => !currentObjects.has(obj));
+            const newObjects = [...currentObjects].filter(obj => !baselineObjects.has(obj));
+            
+            if (missingObjects.length > 0 || newObjects.length > 0) {
+                showChangesAlert(missingObjects, newObjects);
+                
+                missingObjects.forEach(obj => {
+                    logActivity(`Object missing: ${obj}`, 'warning');
+                });
+                
+                newObjects.forEach(obj => {
+                    logActivity(`New object detected: ${obj}`, 'info');
+                });
+            }
+        }
+
+        function showChangesAlert(missing, newObjs) {
+            let changesHtml = '';
+            
+            if (missing.length > 0) {
+                changesHtml += `<div class="text-red-700"><i class="fas fa-minus-circle mr-1"></i>Missing: ${missing.join(', ')}</div>`;
+            }
+            
+            if (newObjs.length > 0) {
+                changesHtml += `<div class="text-blue-700"><i class="fas fa-plus-circle mr-1"></i>New: ${newObjs.join(', ')}</div>`;
+            }
+            
+            changesList.innerHTML = changesHtml;
+            changesAlert.classList.remove('hidden');
+            changesAlert.classList.add('change-alert');
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                changesAlert.classList.add('hidden');
+            }, 5000);
+        }
+
+        function renderObjectsGrid() {
+            const missingObjects = [...baselineObjects].filter(obj => !currentObjects.has(obj));
+            const newObjects = [...currentObjects].filter(obj => !baselineObjects.has(obj));
+            const presentObjects = [...currentObjects].filter(obj => baselineObjects.has(obj));
+            
+            let gridHtml = '';
+            
+            // Show a subset of objects that are relevant
+            const relevantObjects = [...new Set([...baselineObjects, ...currentObjects])];
+            const displayObjects = relevantObjects.slice(0, 18); // Show max 18 objects
+            
+            displayObjects.forEach(objectName => {
+                let status = 'absent';
+                let statusText = 'Absent';
+                let cardClass = 'bg-white border-gray-200';
+                let dotClass = 'bg-gray-400';
+                
+                if (currentObjects.has(objectName)) {
+                    if (baselineObjects.has(objectName)) {
+                        status = 'detected';
+                        statusText = 'Present';
+                        cardClass = 'detected';
+                        dotClass = 'status-dot detected';
+                    } else {
+                        status = 'new';
+                        statusText = 'New';
+                        cardClass = 'new';
+                        dotClass = 'status-dot new';
+                    }
+                } else if (baselineObjects.has(objectName)) {
+                    status = 'missing';
+                    statusText = 'Missing';
+                    cardClass = 'missing';
+                    dotClass = 'status-dot missing';
+                }
+                
+                gridHtml += `
+                    <div class="object-card p-2 border-2 rounded-lg text-center flex flex-col justify-center items-center h-20 ${cardClass}">
+                        <p class="text-xs font-semibold capitalize">${objectName}</p>
+                        <div class="flex items-center justify-center mt-2">
+                            <span class="${dotClass} w-2 h-2 rounded-full"></span>
+                            <span class="ml-1.5 text-xs font-medium">${statusText}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            objectsGrid.innerHTML = gridHtml;
+        }
+
+        function updateStatusCounts() {
+            const baseline = baselineObjects.size;
+            const current = currentObjects.size;
+            const missing = [...baselineObjects].filter(obj => !currentObjects.has(obj)).length;
+            const newObjs = [...currentObjects].filter(obj => !baselineObjects.has(obj)).length;
+            
+            baselineCountEl.textContent = baseline;
+            currentCountEl.textContent = current;
+            missingCountEl.textContent = missing;
+            newCountEl.textContent = newObjs;
+        }
+
+        function logActivity(message, type) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = {
+                timestamp,
+                message,
+                type
+            };
+            
+            activityLog.unshift(logEntry);
+            
+            // Keep only last 50 entries
+            if (activityLog.length > 50) {
+                activityLog = activityLog.slice(0, 50);
+            }
+            
+            renderActivityLog();
+        }
+
+        function renderActivityLog() {
+            if (activityLog.length === 0) {
+                activityLogEl.innerHTML = '<div class="text-gray-500 italic">No activity yet</div>';
+                return;
+            }
+            
+            const logHtml = activityLog.map(entry => {
+                let iconClass = 'fas fa-info-circle text-blue-500';
+                if (entry.type === 'warning') iconClass = 'fas fa-exclamation-triangle text-yellow-500';
+                if (entry.type === 'success') iconClass = 'fas fa-check-circle text-green-500';
+                
+                return `
+                    <div class="flex items-start gap-2 p-2 bg-gray-50 rounded">
+                        <i class="${iconClass} mt-0.5"></i>
+                        <div class="flex-1">
+                            <div class="text-xs text-gray-500">${entry.timestamp}</div>
+                            <div>${entry.message}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            activityLogEl.innerHTML = logHtml;
+        }
+
+        function downloadActivityLog() {
+            const logData = {
+                timestamp: new Date().toISOString(),
+                baseline: [...baselineObjects],
+                currentSession: activityLog
+            };
+            
+            const blob = new Blob([JSON.stringify(logData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `live_tracking_log_${new Date().toISOString().slice(0, 19)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Initialize the application
+        init();
+    </script>
+</body>
+</html>
+
+

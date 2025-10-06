@@ -1,0 +1,280 @@
+OBJECT DETECTION POC - LIBRARIES AND DEPENDENCIES DOCUMENTATION
+================================================================
+
+This document describes all libraries, dependencies, and tools used in the Object Detection 
+Proof of Concept Electron application, along with explanations of their purpose and usage.
+
+================================================================
+1. ELECTRON FRAMEWORK & CORE DEPENDENCIES
+================================================================
+
+1.1 ELECTRON (v27.0.0)
+----------------------
+Purpose: Cross-platform desktop application framework
+Why needed: Allows building desktop apps using web technologies (HTML, CSS, JavaScript)
+Usage: Core framework that wraps our web application in a native desktop container
+
+1.2 ELECTRON-BUILDER (v24.6.4) - DevDependency
+-----------------------------------------------
+Purpose: Application packaging and distribution tool
+Why needed: Compiles and packages the Electron app into distributable executables
+Usage: Builds Windows .exe, macOS .dmg, and Linux packages from source code
+
+1.3 ELECTRON-IS-DEV (v2.0.0)
+-----------------------------
+Purpose: Development environment detection utility
+Why needed: Determines if the app is running in development vs production mode
+Usage: Controls behavior differences between dev and production (debugging, file paths, etc.)
+
+================================================================
+2. NODE.JS UTILITY LIBRARIES
+================================================================
+
+2.1 FS-EXTRA (v11.1.1)
+-----------------------
+Purpose: Enhanced file system operations
+Why needed: Provides additional file system methods beyond Node.js built-in 'fs' module
+Usage: File copying, directory creation, and advanced file operations during app execution
+
+2.2 NODE-FETCH (v3.3.2)
+------------------------
+Purpose: HTTP request library for Node.js
+Why needed: Makes HTTP requests to check Python backend health and status
+Usage: Health checks between Electron main process and Python FastAPI server
+
+2.3 FIND-FREE-PORT (v2.0.0)
+----------------------------
+Purpose: Network port detection utility
+Why needed: Finds available ports for the Python backend server
+Usage: Prevents port conflicts by dynamically finding free ports (8080-8090 range)
+
+2.4 RIMRAF (v5.0.5) - DevDependency
+------------------------------------
+Purpose: Cross-platform directory removal tool
+Why needed: Cleans build directories during development
+Usage: Used in npm scripts to remove dist/ folders before rebuilding
+
+================================================================
+3. PYTHON BACKEND DEPENDENCIES
+================================================================
+
+3.1 FASTAPI
+-----------
+Purpose: Modern Python web framework for building APIs
+Why needed: Creates the web server that handles object detection requests
+Usage: Serves the web interface and provides REST API endpoints for image processing
+
+3.2 UVICORN
+-----------
+Purpose: ASGI server for running FastAPI applications
+Why needed: High-performance server to run the FastAPI application
+Usage: Serves the Python backend on localhost with async capabilities
+
+3.3 ULTRALYTICS (YOLO)
+-----------------------
+Purpose: YOLO (You Only Look Once) object detection library
+Why needed: Core AI/ML library for detecting objects in images and video
+Usage: Loads YOLO models (yolo11x.pt) and performs object detection inference
+
+3.4 OPENCV-PYTHON (cv2)
+------------------------
+Purpose: Computer vision and image processing library
+Why needed: Image manipulation, format conversion, and preprocessing
+Usage: Handles image loading, resizing, color space conversions for ML processing
+
+3.5 PILLOW (PIL)
+----------------
+Purpose: Python Imaging Library for image processing
+Why needed: Additional image format support and basic image operations
+Usage: Image format conversions, basic transformations, and file I/O operations
+
+3.6 NUMPY
+---------
+Purpose: Numerical computing library for Python
+Why needed: Array operations and mathematical computations for image data
+Usage: Image data manipulation, array operations for ML preprocessing
+
+================================================================
+4. FRONTEND WEB TECHNOLOGIES
+================================================================
+
+4.1 HTML5
+---------
+Purpose: Markup language for web interface
+Why needed: Structure and content of the application's user interface
+Files: templates/*.html (landing.html, index.html, live_tracking.html, etc.)
+
+4.2 CSS3
+--------
+Purpose: Styling and layout for the web interface
+Why needed: Visual design, responsive layout, and user experience
+Files: static/css/style.css
+
+4.3 VANILLA JAVASCRIPT
+-----------------------
+Purpose: Client-side scripting and interactivity
+Why needed: Dynamic user interface, API communication, real-time updates
+Files: 
+- static/js/app.js (main application logic)
+- static/js/desktop-integration.js (Electron-specific features)
+- static/js/translations.js (internationalization support)
+
+================================================================
+5. BUILD TOOLS AND CONFIGURATION
+================================================================
+
+5.1 NPM (Node Package Manager)
+-------------------------------
+Purpose: Package management and script execution
+Why needed: Manages dependencies, runs build scripts, handles project lifecycle
+Usage: npm install, npm start, npm run build-win
+
+5.2 ASAR (Electron Archive)
+----------------------------
+Purpose: Application packaging format for Electron
+Why needed: Bundles application files into a single archive for distribution
+Usage: Automatically used by electron-builder to package the application
+
+5.3 APP-BUILDER
+---------------
+Purpose: Native application building tool (used by electron-builder)
+Why needed: Creates native executables and handles platform-specific packaging
+Usage: Automatically invoked during the build process
+
+================================================================
+6. DEVELOPMENT TOOLS
+================================================================
+
+6.1 POWERSHELL
+--------------
+Purpose: Command-line interface and scripting on Windows
+Why needed: Build automation, testing, and deployment scripts
+Usage: Running build commands, testing executables, file operations
+
+6.2 PYTHON VIRTUAL ENVIRONMENT
+-------------------------------
+Purpose: Isolated Python environment for dependencies
+Why needed: Prevents dependency conflicts with system Python
+Location: python_backend/python_env/ (excluded from builds)
+
+================================================================
+7. ASSETS AND MODELS
+================================================================
+
+7.1 YOLO MODEL (yolo11x.pt)
+----------------------------
+Purpose: Pre-trained neural network for object detection
+Why needed: The actual AI model that performs object recognition
+Size: ~136MB (YOLO11x is the extra-large model variant)
+Usage: Loaded by Ultralytics library for inference
+
+7.2 APPLICATION ICONS
+----------------------
+Purpose: Visual branding and OS integration
+Why needed: Application icons for different platforms and sizes
+Files: 
+- assets/icon.ico (Windows)
+- assets/icon.icns (macOS) 
+- assets/icon.png (Linux/fallback)
+
+================================================================
+8. SYSTEM REQUIREMENTS
+================================================================
+
+8.1 NODE.JS RUNTIME
+--------------------
+Purpose: JavaScript runtime for Electron and build tools
+Required Version: Node.js 16+ (for Electron 27 compatibility)
+Why needed: Electron is built on Node.js
+
+8.2 PYTHON INTERPRETER
+-----------------------
+Purpose: Runtime for the backend server
+Required Version: Python 3.8+ (tested with 3.13.5)
+Why needed: Runs the FastAPI server and AI/ML libraries
+
+8.3 SYSTEM LIBRARIES
+---------------------
+Purpose: Operating system integration
+Windows: Visual C++ Redistributables (for native modules)
+Why needed: Some Python packages (OpenCV, NumPy) require native binaries
+
+================================================================
+9. NETWORKING AND COMMUNICATION
+================================================================
+
+9.1 HTTP/REST API
+-----------------
+Purpose: Communication between Electron frontend and Python backend
+Why needed: Separates concerns and allows language-specific optimizations
+Endpoints: /health, /detect, /video, /tracking, etc.
+
+9.2 WEBSOCKETS (via FastAPI)
+----------------------------
+Purpose: Real-time bidirectional communication
+Why needed: Live video processing and real-time object detection updates
+Usage: Streaming video frames and detection results
+
+9.3 IPC (Inter-Process Communication)
+--------------------------------------
+Purpose: Communication between Electron main and renderer processes
+Why needed: Security and process isolation in Electron architecture
+Usage: File dialogs, notifications, menu actions
+
+================================================================
+10. SECURITY AND SANDBOXING
+================================================================
+
+10.1 ELECTRON SECURITY FEATURES
+--------------------------------
+- Context Isolation: Enabled for security
+- Node Integration: Disabled in renderer
+- Web Security: Enabled
+- Preload Scripts: Used for safe API exposure
+
+Purpose: Prevents malicious code execution and maintains security boundaries
+Why needed: Desktop applications need protection from web-based attacks
+
+================================================================
+11. FILE STRUCTURE AND ORGANIZATION
+================================================================
+
+Main Application Files:
+- main.js: Electron main process (app lifecycle, window management)
+- preload.js: Secure bridge between main and renderer processes
+- package.json: Project configuration and dependencies
+
+Python Backend:
+- server.py: FastAPI application entry point
+- app_electron.py: Electron-specific backend logic
+- requirements.txt: Python dependency specification
+
+Build Output:
+- dist/: Final packaged application
+- build_output/: Alternative build directory
+- node_modules/: Installed Node.js dependencies
+
+================================================================
+12. WHY THIS ARCHITECTURE?
+================================================================
+
+HYBRID APPROACH BENEFITS:
+- Python: Excellent for AI/ML with rich ecosystem (YOLO, OpenCV, etc.)
+- JavaScript/Electron: Great for desktop UI and cross-platform support
+- FastAPI: High-performance async web framework
+- Separation of concerns: UI logic separate from AI processing
+
+CHALLENGES ADDRESSED:
+- Path resolution in packaged applications
+- Dependency management across two language ecosystems  
+- Process communication and lifecycle management
+- Cross-platform compatibility
+- Security considerations for desktop applications
+
+================================================================
+END OF DOCUMENTATION
+================================================================
+
+Generated: October 2025
+Application: Object Detection PoC Electron
+Version: 1.0.0

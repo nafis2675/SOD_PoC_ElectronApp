@@ -1,0 +1,603 @@
+OBJECT DETECTION POC - COMPLETE COMMANDS REFERENCE
+===================================================
+
+This file contains all necessary commands for setting up, building, running, 
+testing, and maintaining the Object Detection Proof of Concept application.
+Commands are organized by category and include platform-specific variations.
+
+===================================================
+1. INITIAL PROJECT SETUP
+===================================================
+
+1.1 PREREQUISITES INSTALLATION
+-------------------------------
+
+Install Node.js (Required: v16+):
+Windows: Download from https://nodejs.org/ and run installer
+macOS:   brew install node
+Linux:   sudo apt-get install nodejs npm  (Ubuntu/Debian)
+         sudo yum install nodejs npm       (CentOS/RHEL)
+
+Install Python (Required: v3.8+):
+Windows: Download from https://python.org/ and run installer
+         OR: winget install Python.Python.3.11
+macOS:   brew install python@3.11
+Linux:   sudo apt-get install python3 python3-pip  (Ubuntu/Debian)
+         sudo yum install python3 python3-pip       (CentOS/RHEL)
+
+Verify installations:
+node --version
+npm --version
+python --version
+pip --version
+
+1.2 PROJECT INITIALIZATION
+---------------------------
+
+Clone or download project:
+git clone [repository-url]
+cd OD_PoC_Electron
+
+Install Node.js dependencies:
+npm install
+
+Install Python dependencies:
+cd python_backend
+pip install -r requirements.txt
+cd ..
+
+Alternative - Create Python virtual environment (recommended):
+cd python_backend
+python -m venv python_env
+# Windows:
+python_env\Scripts\activate
+# macOS/Linux:
+source python_env/bin/activate
+pip install -r requirements.txt
+cd ..
+
+===================================================
+2. DEVELOPMENT COMMANDS
+===================================================
+
+2.1 RUNNING IN DEVELOPMENT MODE
+--------------------------------
+
+Start the application in development mode:
+npm start
+# OR
+npm run dev
+# OR
+electron .
+
+Start only the Python backend (for testing):
+cd python_backend
+python server.py
+cd ..
+
+Start with specific port:
+cd python_backend
+PORT=8081 python server.py  # Linux/macOS
+set PORT=8081 && python server.py  # Windows CMD
+$env:PORT=8081; python server.py   # Windows PowerShell
+cd ..
+
+2.2 DEVELOPMENT UTILITIES
+--------------------------
+
+Open DevTools in development:
+# Automatically opens when running npm start
+# OR press F12 in the running application
+# OR Ctrl+Shift+I (Windows/Linux) / Cmd+Option+I (macOS)
+
+Restart application:
+# In terminal where npm start is running:
+Ctrl+C (stop)
+npm start (restart)
+
+Clear npm cache (if having issues):
+npm cache clean --force
+
+Reinstall dependencies:
+rm -rf node_modules  # Linux/macOS
+rmdir /s node_modules  # Windows CMD
+Remove-Item node_modules -Recurse -Force  # Windows PowerShell
+npm install
+
+===================================================
+3. BUILDING AND PACKAGING
+===================================================
+
+3.1 BUILD COMMANDS
+-------------------
+
+Build for current platform:
+npm run build
+
+Build for Windows (can run from any platform):
+npm run build-win
+# OR
+npx electron-builder --win
+
+Build for macOS (requires macOS or cross-compilation setup):
+npm run build-mac
+# OR
+npx electron-builder --mac
+
+Build for Linux:
+npm run build-linux
+# OR
+npx electron-builder --linux
+
+Build for all platforms:
+npx electron-builder --win --mac --linux
+
+3.2 ADVANCED BUILD OPTIONS
+---------------------------
+
+Build with specific architecture:
+npx electron-builder --win --x64
+npx electron-builder --win --ia32
+npx electron-builder --mac --x64 --arm64
+
+Build directory only (no installer):
+npx electron-builder --win --dir
+
+Build and publish (requires code signing setup):
+npx electron-builder --win --publish=always
+
+Clean build directories:
+npm run clean
+# OR
+rimraf dist
+# OR manually delete dist/ and build_output/ folders
+
+3.3 DEBUGGING BUILD ISSUES
+---------------------------
+
+Verbose build output:
+DEBUG=electron-builder npx electron-builder --win
+
+Build with debug information:
+npx electron-builder --win --config.compression=store
+
+Check effective build configuration:
+npx electron-builder --win --dry-run
+
+===================================================
+4. TESTING AND DEBUGGING
+===================================================
+
+4.1 APPLICATION TESTING
+------------------------
+
+Test Python backend independently:
+cd python_backend
+python -c "import server; print('Server imports OK')"
+python -c "import fastapi, uvicorn, ultralytics; print('Dependencies OK')"
+python server.py  # Should start without errors
+cd ..
+
+Test YOLO model loading:
+cd python_backend
+python -c "from ultralytics import YOLO; model = YOLO('../yolo11x.pt'); print('Model loaded successfully')"
+cd ..
+
+Test image processing:
+cd python_backend
+python -c "
+import cv2
+import numpy as np
+from PIL import Image
+print('OpenCV version:', cv2.__version__)
+print('PIL version:', Image.__version__)
+"
+cd ..
+
+4.2 NETWORK AND PORT TESTING
+-----------------------------
+
+Check if ports are in use:
+# Windows:
+netstat -an | findstr :8080
+netstat -an | findstr :8081
+
+# Linux/macOS:
+netstat -an | grep :8080
+lsof -i :8080
+
+Test API endpoints manually:
+# Backend must be running first
+curl http://localhost:8080/health
+curl -X GET http://localhost:8080/
+
+4.3 MEMORY AND PERFORMANCE
+---------------------------
+
+Monitor memory usage:
+# Windows:
+tasklist /FI "IMAGENAME eq electron.exe"
+tasklist /FI "IMAGENAME eq python.exe"
+
+# Linux/macOS:
+ps aux | grep electron
+ps aux | grep python
+
+Check disk usage:
+# Windows:
+dir /s  # In project directory
+
+# Linux/macOS:
+du -sh .  # In project directory
+du -sh node_modules/
+du -sh dist/
+
+===================================================
+5. PYTHON ENVIRONMENT MANAGEMENT
+===================================================
+
+5.1 VIRTUAL ENVIRONMENT COMMANDS
+---------------------------------
+
+Create virtual environment:
+cd python_backend
+python -m venv python_env
+
+Activate virtual environment:
+# Windows CMD:
+python_env\Scripts\activate.bat
+# Windows PowerShell:
+python_env\Scripts\Activate.ps1
+# Linux/macOS:
+source python_env/bin/activate
+
+Deactivate virtual environment:
+deactivate
+
+Delete virtual environment:
+# Windows:
+rmdir /s python_env
+# Linux/macOS:
+rm -rf python_env
+
+5.2 DEPENDENCY MANAGEMENT
+--------------------------
+
+Install specific package versions:
+pip install fastapi==0.104.1
+pip install uvicorn[standard]==0.24.0
+pip install ultralytics==8.0.200
+
+Update all packages:
+pip list --outdated
+pip install --upgrade pip
+pip install --upgrade -r requirements.txt
+
+Generate requirements file:
+pip freeze > requirements.txt
+
+Install from requirements:
+pip install -r requirements.txt
+
+Check installed packages:
+pip list
+pip show ultralytics
+
+===================================================
+6. ELECTRON-SPECIFIC COMMANDS
+===================================================
+
+6.1 ELECTRON UTILITIES
+-----------------------
+
+Update Electron version:
+npm install electron@latest --save-dev
+
+Rebuild native modules:
+npm run postinstall
+# OR
+npx electron-rebuild
+
+Clear Electron cache:
+# Windows:
+rmdir /s %APPDATA%\[app-name]
+# Linux:
+rm -rf ~/.config/[app-name]
+# macOS:
+rm -rf ~/Library/Application\ Support/[app-name]
+
+6.2 ELECTRON BUILDER COMMANDS
+------------------------------
+
+Install app dependencies for native modules:
+npx electron-builder install-app-deps
+
+Check Electron Builder configuration:
+npx electron-builder --help
+
+Validate build configuration:
+npx electron-builder --dir --config.directories.output=temp_build
+
+===================================================
+7. TROUBLESHOOTING COMMANDS
+===================================================
+
+7.1 COMMON ISSUE RESOLUTION
+----------------------------
+
+Fix npm permission issues (Linux/macOS):
+sudo chown -R $(whoami) ~/.npm
+npm config set prefix ~/.npm-global
+export PATH=~/.npm-global/bin:$PATH
+
+Fix Python PATH issues:
+# Windows:
+set PYTHONPATH=%PYTHONPATH%;%CD%\python_backend
+# Linux/macOS:
+export PYTHONPATH="${PYTHONPATH}:$(pwd)/python_backend"
+
+Fix missing Visual C++ (Windows):
+# Install Visual Studio Build Tools or Visual Studio Community
+
+Fix permission issues (Linux/macOS):
+chmod +x dist/*/[app-name]
+sudo chown -R $(whoami) dist/
+
+7.2 PROCESS MANAGEMENT
+----------------------
+
+Kill stuck processes:
+# Windows:
+taskkill /F /IM electron.exe
+taskkill /F /IM "Object Detection PoC.exe"
+taskkill /F /IM python.exe
+
+# Linux/macOS:
+pkill -f electron
+pkill -f python
+killall "Object Detection PoC"
+
+Force kill by port:
+# Windows:
+for /f "tokens=5" %a in ('netstat -aon ^| findstr :8080') do taskkill /F /PID %a
+
+# Linux/macOS:
+lsof -ti:8080 | xargs kill -9
+
+7.3 CLEANUP COMMANDS
+--------------------
+
+Clean all caches and temporary files:
+npm cache clean --force
+pip cache purge
+# Windows:
+del /s /q %TEMP%\*
+# Linux/macOS:
+rm -rf /tmp/*
+
+Reset project to clean state:
+rm -rf node_modules dist build_output  # Linux/macOS
+Remove-Item node_modules,dist,build_output -Recurse -Force  # PowerShell
+npm install
+
+===================================================
+8. DEPLOYMENT COMMANDS
+===================================================
+
+8.1 DISTRIBUTION PREPARATION
+-----------------------------
+
+Create distribution package:
+npm run build
+# Creates files in dist/ directory
+
+Package for distribution:
+# Windows:
+npx electron-builder --win --publish=never
+# Creates installer in dist/
+
+Test distribution package:
+cd dist/win-unpacked
+"Object Detection PoC.exe"  # Windows
+./ObjectDetectionPoC  # Linux
+open ObjectDetectionPoC.app  # macOS
+
+8.2 CODE SIGNING (Optional)
+----------------------------
+
+Set up code signing environment variables:
+# Windows (PowerShell):
+$env:CSC_LINK="path\to\certificate.p12"
+$env:CSC_KEY_PASSWORD="certificate_password"
+
+# macOS:
+export CSC_LINK="path/to/certificate.p12"
+export CSC_KEY_PASSWORD="certificate_password"
+
+Build with code signing:
+npx electron-builder --win --publish=never
+
+===================================================
+9. MAINTENANCE COMMANDS
+===================================================
+
+9.1 REGULAR MAINTENANCE
+-----------------------
+
+Update dependencies:
+npm audit
+npm audit fix
+npm update
+
+pip list --outdated
+pip install --upgrade pip setuptools wheel
+
+Check for security vulnerabilities:
+npm audit
+npm audit fix --force  # Use with caution
+
+Update Electron to latest:
+npm install electron@latest --save-dev
+
+9.2 MONITORING AND LOGGING
+---------------------------
+
+View application logs:
+# Development mode logs appear in terminal
+# Production logs location:
+# Windows: %APPDATA%\[app-name]\logs\
+# Linux: ~/.config/[app-name]/logs/
+# macOS: ~/Library/Logs/[app-name]/
+
+Enable debug logging:
+# Windows:
+set DEBUG=electron-builder,electron:*
+npm run build
+
+# Linux/macOS:
+DEBUG=electron-builder,electron:* npm run build
+
+===================================================
+10. PLATFORM-SPECIFIC COMMANDS
+===================================================
+
+10.1 WINDOWS-SPECIFIC
+----------------------
+
+Install Windows Build Tools:
+npm install --global windows-build-tools
+
+Install Visual Studio Build Tools:
+# Download from Microsoft website or use:
+winget install Microsoft.VisualStudio.2022.BuildTools
+
+Check Windows Defender exclusions:
+# Add project folder to Windows Defender exclusions
+# Settings > Update & Security > Windows Security > Virus & threat protection
+
+10.2 MACOS-SPECIFIC
+-------------------
+
+Install Xcode Command Line Tools:
+xcode-select --install
+
+Install Homebrew (if not installed):
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+Notarize app (requires Apple Developer account):
+npx electron-builder --mac --publish=never
+npx electron-notarize --bundle-id com.yourcompany.app dist/mac/App.app
+
+10.3 LINUX-SPECIFIC
+--------------------
+
+Install build dependencies:
+# Ubuntu/Debian:
+sudo apt-get install build-essential libnss3-dev libatk-bridge2.0-dev libdrm2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libxss1 libasound2
+
+# CentOS/RHEL:
+sudo yum groupinstall "Development Tools"
+sudo yum install nss atk at-spi2-atk libdrm libxcomposite libxdamage libxrandr libgbm libXScrnSaver alsa-lib
+
+Create .desktop file for system integration:
+cat > ~/.local/share/applications/object-detection-poc.desktop << EOF
+[Desktop Entry]
+Name=Object Detection PoC
+Exec=/path/to/ObjectDetectionPoC
+Icon=/path/to/icon.png
+Type=Application
+Categories=Graphics;AudioVideo;
+EOF
+
+===================================================
+11. CI/CD COMMANDS
+===================================================
+
+11.1 AUTOMATED BUILDING
+------------------------
+
+GitHub Actions example workflow commands:
+# Install dependencies
+npm ci
+cd python_backend && pip install -r requirements.txt
+
+# Run tests
+npm test  # If tests are configured
+python -m pytest  # If Python tests exist
+
+# Build application
+npm run build-win
+npm run build-mac
+npm run build-linux
+
+11.2 DOCKER COMMANDS (Optional)
+--------------------------------
+
+Create Docker image for development:
+docker build -t object-detection-poc .
+docker run -p 8080:8080 object-detection-poc
+
+Clean Docker resources:
+docker system prune -a
+
+===================================================
+12. EMERGENCY PROCEDURES
+===================================================
+
+12.1 COMPLETE RESET
+--------------------
+
+Nuclear option - complete project reset:
+# Backup any important changes first!
+
+# Remove all generated files:
+rm -rf node_modules dist build_output python_backend/python_env
+# Windows: Remove-Item node_modules,dist,build_output,python_backend/python_env -Recurse -Force
+
+# Clear all caches:
+npm cache clean --force
+pip cache purge
+
+# Reinstall everything:
+npm install
+cd python_backend
+pip install -r requirements.txt
+cd ..
+
+# Test basic functionality:
+npm start
+
+12.2 RECOVERY COMMANDS
+----------------------
+
+Recover from corrupted build:
+npm run clean
+rm -rf node_modules
+npm install
+npm run build
+
+Recover from Python issues:
+cd python_backend
+rm -rf python_env __pycache__
+python -m venv python_env
+# Activate environment (see section 5.1)
+pip install -r requirements.txt
+cd ..
+
+===================================================
+END OF COMMANDS REFERENCE
+===================================================
+
+QUICK START SUMMARY:
+1. Install Node.js and Python
+2. Run: npm install
+3. Run: cd python_backend && pip install -r requirements.txt && cd ..
+4. Run: npm start (for development)
+5. Run: npm run build-win (for production build)
+
+For detailed explanations of each command and troubleshooting
+information, refer to the sections above.
+
+Generated: October 2025
+Application: Object Detection PoC Electron
+Version: 1.0.0
